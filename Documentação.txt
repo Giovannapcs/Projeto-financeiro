@@ -1,0 +1,179 @@
+### **1. Introdução e Visão Geral**
+
+Este projeto é um sistema que utiliza inteligência artificial para transformar documentos financeiros estáticos, como PDFs e planilhas, em uma base de conhecimento interativa e consultável. A principal motivação é resolver o desafio de extrair informações de documentos não estruturados, permitindo que você faça perguntas e obtenha insights detalhados sobre seus dados financeiros de forma rápida e segura.
+
+**O Problema Resolvido:** Documentos financeiros como extratos bancários e relatórios de despesas são frequentemente arquivos estáticos que exigem análise manual. Este sistema elimina a necessidade de entrada de dados manual, automatizando a extração e a análise de informações, tornando seus dados financeiros acessíveis e pesquisáveis.
+
+**Principais Objetivos:**
+
+- **Privacidade e Segurança:** Processamento de dados localmente para garantir que suas informações financeiras confidenciais nunca saiam de sua máquina.
+    
+- **Flexibilidade:** Capacidade de escolher entre o processamento local, totalmente offline, ou o uso de serviços de nuvem para maior desempenho.
+    
+- **Eficiência:** Utilização de ferramentas de ponta como o **Docling** para processar documentos de forma rápida e precisa.
+    
+- **Inteligência:** Capacidade de responder a perguntas complexas através de um pipeline de Geração Aumentada de Recuperação (RAG).
+    
+
+### **2. Guia de Início Rápido**
+
+Este guia irá orientá-lo na configuração e execução do projeto.
+
+#### **Pré-requisitos**
+
+- **Python:** Versão 3.9 ou superior.
+    
+- **Gerenciador de pacotes UV:** Recomendado para instalação rápida.
+    
+- **Ollama (para processamento local):** Instale o Ollama do site oficial para ter acesso a modelos de IA localmente.
+    
+- **Chave de API:** Uma chave de API da Google para o modelo Gemini, configurada no arquivo `.env`.
+    
+
+#### **Estrutura do Projeto**
+
+O projeto é composto pelos seguintes arquivos principais:
+
+- `documento_to_markdown.py`: Script para converter arquivos (`.xlsx`, `.pdf`) para `.md`.
+    
+- `main.py`: O orquestrador principal do pipeline RAG.
+    
+- `.env`: Arquivo de configuração para suas chaves de API.
+    
+- `Financeiro Anual BD Laurytha.pdf`: Exemplo de documento de entrada.
+    
+- `pdf_original.md`, `pdf.md`, `pdf_processed.md`: Arquivos Markdown gerados durante o processamento.
+    
+
+#### **Instalação e Configuração**
+
+1. **Clonar o repositório e navegar até a pasta do projeto.**
+    
+2. **Instalar as dependências do projeto:**
+    
+    Bash
+    
+    ```
+    uv sync --all-extras
+    ```
+    
+3. **Configurar sua Chave de API:** Abra o arquivo `.env` e certifique-se de que sua chave de API da Google está configurada corretamente:
+    
+    ```
+    GOOGLE_API_KEY="sua_chave_aqui"
+    ```
+    
+4. **Baixar os modelos locais (se for usar o modo local):**
+    
+    Bash
+    
+    ```
+    ollama pull models/text-embedding-004
+    ollama pull gemini-1.5-flash
+    ```
+    
+    _Nota: O script `main.py` já foi configurado para usar o modelo de embedding e o modelo de chat da Google, como visto nas variáveis `GEMINI_EMBEDDING_MODEL` e `GEMINI_CHAT_MODEL`._
+    
+
+### **3. Arquitetura e Fluxo de Trabalho**
+
+O sistema opera através de um pipeline automatizado com as seguintes etapas:
+
+**Diagrama de Arquitetura:**
+
+```
+[ PDF/XLSX Financeiro ]
+       ↓ (documento_to_markdown.py)
+[ Markdown Estruturado (pdf.md) ]
+       ↓ (main.py - Etapa 1)
+[ Fragmentação de Documentos ]
+       ↓ (main.py - Etapa 2)
+[ Geração de Embeddings Vetoriais ]
+       ↓ (main.py - Etapa 3)
+[ Armazenamento Vetorial (ChromaDB) ]
+       ↓ (main.py - Etapa 4)
+[ Interface de Bate-Papo RAG ]
+```
+
+**Fluxo de Trabalho Detalhado:**
+
+1. **Conversão (`documento_to_markdown.py`):** Este script lê um documento de entrada (`.xlsx` ou `.pdf`) e o converte para o formato Markdown (`pdf_original.md`). Ele inclui uma lógica de pré-processamento personalizada para limpar e formatar tabelas, criando o arquivo final `pdf.md` que será usado pelo pipeline principal.
+    
+2. **Cadeia RAG (`main.py`):**
+    
+    - **Carregamento:** O script carrega o documento `pdf.md`.
+        
+    - **Fragmentação:** O conteúdo do documento é dividido em pedaços (chunks) menores para garantir a recuperação de contexto.
+        
+    - **Embeddings:** Cada pedaço de texto é convertido em um vetor numérico usando o modelo **`models/text-embedding-004`**.
+        
+    - **Banco de Dados Vetorial:** Os vetores são armazenados no **ChromaDB**, que é inicializado em uma pasta local (`./chroma_db`).
+        
+    - **Interação:** O script entra em um loop de bate-papo, onde ele recebe a pergunta do usuário, busca as informações relevantes no ChromaDB e usa o modelo **`gemini-1.5-flash`** para gerar uma resposta com base nas informações recuperadas.
+        
+
+### **4. Referência Técnica**
+
+#### **`documento_to_markdown.py`**
+
+- **Função:** Pré-processamento e conversão de documentos para Markdown.
+    
+- **Dependências:** `pandas`, `docling`.
+    
+- **Lógica Principal:**
+    
+    - Usa `DocumentConverter().convert()` do Docling para a conversão inicial.
+        
+    - Itera sobre as tabelas no Markdown e usa a função `safe_eval()` para processar e limpar valores, garantindo que a entrada para o pipeline RAG seja consistente.
+        
+
+#### **`main.py`**
+
+- **Função:** Orquestração do pipeline RAG, desde a leitura do documento até a interface de bate-papo.
+    
+- **Dependências:** `langchain_google_genai`, `langchain_community`, `langchain_core`, `dotenv`.
+    
+- **Lógica Principal:**
+    
+    - **`load_markdown_document(file_path)`:** Carrega o arquivo `pdf.md` como um objeto `Document`.
+        
+    - **`chunk_document(markdown_doc)`:** Utiliza `RecursiveCharacterTextSplitter` para dividir o documento.
+        
+    - **`create_vector_store(splits)`:** Cria o ChromaDB e o popula com os embeddings gerados.
+        
+    - **`create_rag_chain(vector_store)`:** Monta a cadeia RAG da LangChain, unindo o `retriever` (ChromaDB) com o `LLM` (Gemini).
+        
+    - **Loop Principal:** Gerencia a interação com o usuário, invocando a cadeia RAG para cada nova pergunta.
+        
+
+### **5. Casos de Uso e Exemplos**
+
+Após o processamento dos seus documentos financeiros, você pode fazer perguntas como:
+
+- "Qual o valor total das despesas com 'Salário' no ano de 2022?"
+    
+- "Liste todas as despesas acima de R$500 no terceiro trimestre de 2023."
+    
+- "Me mostre as tendências de receita e despesa para o ano."
+    
+- "Qual a diferença entre a receita e a despesa nos meses de novembro e dezembro?"
+    
+
+### **6. Guia de Contribuição e Futuro do Projeto**
+
+Este projeto é um ponto de partida. Melhorias futuras incluem:
+
+- Integração com uma interface web para usuários não técnicos.
+    
+- Análise preditiva para planejamento financeiro.
+    
+- Suporte a mais tipos de documentos e integrações com APIs.
+    
+
+### **7. Seção de Ajuda e Suporte**
+
+- **Erro de `GOOGLE_API_KEY`:** Se você receber um erro sobre a variável de ambiente, verifique se o arquivo `.env` está na mesma pasta que o script e se a sua chave de API está correta e entre aspas duplas.
+    
+- **Desempenho lento:** Para documentos muito grandes, o processamento local pode levar tempo. Considere otimizar as configurações de fragmentação ou usar um LLM mais leve se a performance for crítica.
+    
+- **Respostas incorretas:** A qualidade da resposta da IA depende da qualidade do processamento do documento. Verifique o arquivo `pdf.md` para garantir que a conversão foi bem-sucedida e que não há dados corrompidos.
